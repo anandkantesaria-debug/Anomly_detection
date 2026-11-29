@@ -22,3 +22,7 @@ build/
 .env.*
 .DS_Store
 Thumbs.db
+
+# Data & model artifacts
+data/
+

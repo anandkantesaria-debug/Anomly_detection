@@ -1,0 +1,185 @@
+{
+  "overall": {
+    "rul_pct_mae": 0.1793,
+    "rul_pct_rmse": 0.2398,
+    "rul_min_mae": 128.06
+  },
+  "per_bearing": [
+    {
+      "split": "Full_Test_Set",
+      "bearing": "Bearing1_3",
+      "total_life_min": 395.67,
+      "rul_pct_mae": 0.0725,
+      "warning_lead_min": 124.67,
+      "critical_lead_min": 109.67
+    },
+    {
+      "split": "Full_Test_Set",
+      "bearing": "Bearing1_4",
+      "total_life_min": 237.83,
+      "rul_pct_mae": 0.2094,
+      "warning_lead_min": 56.0,
+      "critical_lead_min": 55.5
+    },
+    {
+      "split": "Full_Test_Set",
+      "bearing": "Bearing1_5",
+      "total_life_min": 410.33,
+      "rul_pct_mae": 0.1432,
+      "warning_lead_min": 2.17,
+      "critical_lead_min": 1.33
+    },
+    {
+      "split": "Full_Test_Set",
+      "bearing": "Bearing1_6",
+      "total_life_min": 407.83,
+      "rul_pct_mae": 0.146,
+      "warning_lead_min": 132.67,
+      "critical_lead_min": 94.5
+    },
+    {
+      "split": "Full_Test_Set",
+      "bearing": "Bearing1_7",
+      "total_life_min": 376.33,
+      "rul_pct_mae": 0.1248,
+      "warning_lead_min": 7.17,
+      "critical_lead_min": 6.67
+    },
+    {
+      "split": "Full_Test_Set",
+      "bearing": "Bearing2_3",
+      "total_life_min": 325.67,
+      "rul_pct_mae": 0.1637,
+      "warning_lead_min": 281.33,
+      "critical_lead_min": 280.67
+    },
+    {
+      "split": "Full_Test_Set",
+      "bearing": "Bearing2_4",
+      "total_life_min": 125.0,
+      "rul_pct_mae": 0.3565,
+      "warning_lead_min": 0.17,
+      "critical_lead_min": null
+    },
+    {
+      "split": "Full_Test_Set",
+      "bearing": "Bearing2_5",
+      "total_life_min": 385.0,
+      "rul_pct_mae": 0.1853,
+      "warning_lead_min": 6.33,
+      "critical_lead_min": 5.83
+    },
+    {
+      "split": "Full_Test_Set",
+      "bearing": "Bearing2_6",
+      "total_life_min": 116.67,
+      "rul_pct_mae": 0.3391,
+      "warning_lead_min": 1.17,
+      "critical_lead_min": 0.0
+    },
+    {
+      "split": "Full_Test_Set",
+      "bearing": "Bearing2_7",
+      "total_life_min": 38.17,
+      "rul_pct_mae": 0.3394,
+      "warning_lead_min": 10.83,
+      "critical_lead_min": null
+    },
+    {
+      "split": "Full_Test_Set",
+      "bearing": "Bearing3_3",
+      "total_life_min": 72.17,
+      "rul_pct_mae": 0.2437,
+      "warning_lead_min": 58.33,
+      "critical_lead_min": 0.67
+    },
+    {
+      "split": "Test_set",
+      "bearing": "Bearing1_3",
+      "total_life_min": 300.17,
+      "rul_pct_mae": 0.1787,
+      "warning_lead_min": 28.67,
+      "critical_lead_min": 14.17
+    },
+    {
+      "split": "Test_set",
+      "bearing": "Bearing1_4",
+      "total_life_min": 189.67,
+      "rul_pct_mae": 0.25,
+      "warning_lead_min": 7.83,
+      "critical_lead_min": 7.33
+    },
+    {
+      "split": "Test_set",
+      "bearing": "Bearing1_5",
+      "total_life_min": 383.5,
+      "rul_pct_mae": 0.1432,
+      "warning_lead_min": null,
+      "critical_lead_min": null
+    },
+    {
+      "split": "Test_set",
+      "bearing": "Bearing1_6",
+      "total_life_min": 383.5,
+      "rul_pct_mae": 0.1492,
+      "warning_lead_min": 108.33,
+      "critical_lead_min": 70.17
+    },
+    {
+      "split": "Test_set",
+      "bearing": "Bearing1_7",
+      "total_life_min": 250.17,
+      "rul_pct_mae": 0.1994,
+      "warning_lead_min": null,
+      "critical_lead_min": null
+    },
+    {
+      "split": "Test_set",
+      "bearing": "Bearing2_3",
+      "total_life_min": 200.17,
+      "rul_pct_mae": 0.1289,
+      "warning_lead_min": 155.83,
+      "critical_lead_min": 155.17
+    },
+    {
+      "split": "Test_set",
+      "bearing": "Bearing2_4",
+      "total_life_min": 101.83,
+      "rul_pct_mae": 0.3717,
+      "warning_lead_min": null,
+      "critical_lead_min": null
+    },
+    {
+      "split": "Test_set",
+      "bearing": "Bearing2_5",
+      "total_life_min": 333.5,
+      "rul_pct_mae": 0.1948,
+      "warning_lead_min": null,
+      "critical_lead_min": null
+    },
+    {
+      "split": "Test_set",
+      "bearing": "Bearing2_6",
+      "total_life_min": 95.17,
+      "rul_pct_mae": 0.371,
+      "warning_lead_min": null,
+      "critical_lead_min": null
+    },
+    {
+      "split": "Test_set",
+      "bearing": "Bearing2_7",
+      "total_life_min": 28.5,
+      "rul_pct_mae": 0.4056,
+      "warning_lead_min": 1.17,
+      "critical_lead_min": null
+    },
+    {
+      "split": "Test_set",
+      "bearing": "Bearing3_3",
+      "total_life_min": 58.5,
+      "rul_pct_mae": 0.229,
+      "warning_lead_min": 44.67,
+      "critical_lead_min": null
+    }
+  ]
+}
