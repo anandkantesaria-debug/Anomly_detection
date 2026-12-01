@@ -20,3 +20,5 @@ CMD ["uv", "run", "streamlit", "run", "app/dashboard.py", "--server.address=0.0.
 
 FROM runtime AS dev
 RUN uv sync --frozen
+COPY tests ./tests
+

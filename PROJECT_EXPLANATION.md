@@ -293,7 +293,17 @@ evaluate_predictions()   [standalone function consuming output of predict()]
 
 ---
 
-## 5. Cross-Reference Summary
+## 5. Automated Testing & CI (`tests/`, `.github/workflows/ci.yml`)
+
+- **`tests/conftest.py`**: Provides session-scoped `synthetic_raw_dir` and `trained_artifacts` fixtures generating compact 512-sample synthetic PRONOSTIA trajectories in temporary directories so all tests run without `data/raw/`.
+- **`tests/test_features.py`**: Verifies condition parsing, `,`/`;` delimiter parsing (`load_snapshot_csv`, `parse_snapshot_text`), 18 per-axis feature invariants, `snapshot_feature_row` + `add_trend_features`, and `FileNotFoundError` error handling.
+- **`tests/test_model.py`**: Verifies `BearingPHMPipeline` bounds, `AlertConfig` persistence hysteresis blocking transient spikes, monotonic `HEALTHY` → `WARNING` → `CRITICAL` latching, `evaluate_predictions`, and `pronostia.train` holdout fallback.
+- **`tests/test_api.py`**: Verifies `/`, `/health` (`ok` vs `model_missing` + `503`), `/predict/features` exact batch parity, `/predict/snapshot` stateful sessions + `;` CSV upload + `409` mismatch, and `422` validation errors.
+- **`.github/workflows/ci.yml`**: Runs `ruff check`, `pytest -v`, and `docker build` verification (`runtime` and `dev` stages) on pushes/PRs to `main`.
+
+---
+
+## 6. Cross-Reference Summary
 
 ### Function & Class Usage Map
 

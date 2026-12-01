@@ -28,6 +28,10 @@ uv run pronostia-api
 
 # 5. Launch the interactive monitoring dashboard
 uv run streamlit run app/dashboard.py
+
+# 6. Run linter and automated test suite
+uv run ruff check src app tests
+uv run pytest -v
 ```
 
 ## Project Layout
@@ -37,3 +41,5 @@ uv run streamlit run app/dashboard.py
 - `src/pronostia/train.py` — End-to-end feature extraction, bearing-level split training, and evaluation CLI.
 - `src/pronostia/api.py` — FastAPI inference service (`/health`, `/predict/features`, `/predict/snapshot`, `/predict/snapshot/csv`, `/sessions`).
 - `app/dashboard.py` — Interactive Streamlit + Plotly industrial monitoring dashboard.
+- `tests/` — Synthetic-fixture `pytest` suite covering signal processing (`test_features.py`), PHM model & hysteresis (`test_model.py`), and FastAPI endpoints (`test_api.py`).
+- `.github/workflows/ci.yml` — GitHub Actions CI running `ruff`, `pytest`, and Docker image build verification.

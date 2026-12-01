@@ -22,16 +22,22 @@ flowchart LR
 ---
 
 ## 3. Files Created / Modified in This Step
-- **[NEW] `tests/test_features.py`**:
-  - Generates a tiny 20-snapshot synthetic bearing using `generate_synthetic_pronostia()`, tests both `,` and `;` delimiter parsing in `load_snapshot_csv()`, verifies all 18 per-axis features + EWMA/slope/relative features, and asserts zero `NaN` or `inf` values.
-- **[NEW] `tests/test_model.py`**:
-  - Tests `BearingPHMPipeline.fit()` and `.predict_bearing()`.
-  - **Critical behavioral test:** Feeds a trajectory with a single extreme vibration spike (`health_index = 0.95` for 1 snapshot, then healthy) and asserts `alert_state` remains `HEALTHY` because `AlertConfig.persistence = 3` prevents single-spike false alarms.
-  - Verifies monotonic latching (`CRITICAL` never reverts to `WARNING`).
-- **[NEW] `tests/test_api.py`**:
-  - Uses `fastapi.testclient.TestClient` with a temporary trained model fixture to verify `GET /health` (`200`), `POST /predict/snapshot` (`200` + valid schema), and bad payload rejection (`422`).
+- **[MODIFY] `pyproject.toml` & `uv.lock`**:
+  - Adds `pytest>=8.2` and `ruff>=0.6` as dev dependencies plus `[tool.pytest.ini_options]` and `[tool.ruff]` (`E`, `F`, `W` rules).
+- **[NEW] `tests/conftest.py`**:
+  - Session-scoped fixtures (`synthetic_raw_dir` and `trained_artifacts`) generating a compact synthetic PRONOSTIA dataset (`512` samples/snapshot) in `tmp_path_factory` so all 17 tests run in seconds with zero dependency on `data/raw/`.
+- **[NEW] `tests/test_features.py`** (7 tests):
+  - Tests condition parsing, `,` and `;` delimiter parsing (`load_snapshot_csv` & `parse_snapshot_text`), 18 per-axis feature invariants, `snapshot_feature_row` + `add_trend_features`, and `FileNotFoundError` guards.
+- **[NEW] `tests/test_model.py`** (5 tests):
+  - Tests `BearingPHMPipeline` bounds (57 features, 10 HI drivers), `AlertConfig(persistence=4)` spike rejection, monotonic `HEALTHY` → `WARNING` → `CRITICAL` latching, `evaluate_predictions`, and `pronostia.train` `Learning_set`-only fallback (`*_2`).
+- **[NEW] `tests/test_api.py`** (5 tests):
+  - Uses `fastapi.testclient.TestClient` to test `GET /`, `GET /health` (`ok` vs `model_missing` + `503`), `POST /predict/features` exact batch parity (`< 1e-6`), `POST /predict/snapshot` sessions + `;`-delimited CSV upload + `409` condition mismatch, and `422` validation errors.
+- **[MODIFY] `Dockerfile`**:
+  - Copies `tests/` into the `dev` stage so `docker build --target dev` produces a self-contained test container.
 - **[NEW] `.github/workflows/ci.yml`**:
-  - Runs on `ubuntu-latest`: sets up `uv`, runs `uv sync --extra dev`, `ruff check`, `pytest -v`, and verifies `docker build` succeeds.
+  - Runs two jobs on `ubuntu-latest` (`push`/`pull_request` on `main` + `workflow_dispatch`):
+    1. `lint-and-test`: `uv sync --frozen`, `uv run ruff check src app tests`, `uv run pytest -v`.
+    2. `docker-build`: builds `runtime` and `dev` targets and executes `pytest` inside `pronostia:dev`.
 
 ---
 
@@ -43,19 +49,16 @@ flowchart LR
 ---
 
 ## 5. Step-by-Step Commands to Build, Run & Verify
-*(To be run after we implement Item 3)*
 
 ```powershell
-# 1. Run all unit & API tests locally
-uv run pytest -v
-
-# 2. Run linter
+# 1. Run linter
 uv run ruff check src app tests
 
-# 3. Push to GitHub and inspect the Actions tab for a green checkmark
-git add .
-git commit -m "Add pytest suite and GitHub Actions CI"
-git push
+# 2. Run all 17 unit & API tests locally
+uv run pytest -v
+
+# 3. Inspect CI status on GitHub Actions
+# https://github.com/anandkantesaria-debug/Anomly_detection/actions
 ```
 
 ---
