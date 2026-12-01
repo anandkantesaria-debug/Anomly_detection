@@ -1,0 +1,32 @@
+# Virtual environments & caches
+.venv/
+venv/
+ENV/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Version control & IDE
+.git/
+.gitignore
+.github/
+
+# Large raw & processed datasets (mounted via volumes or pulled via DVC)
+data/raw/
+data/processed/
+data/monitoring/
+models/
+
+# MLflow & DVC local caches
+mlruns/
+mlflow.db
+.dvc/cache/
+.dvc/tmp/
+
+# Terraform state & docs
+infra/.terraform/
+infra/*.tfstate*
+docs/

@@ -1,0 +1,36 @@
+services:
+  dashboard:
+    build:
+      context: .
+      target: runtime
+    image: pronostia:runtime
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+    environment:
+      - PYTHONUNBUFFERED=1
+    command:
+      - uv
+      - run
+      - streamlit
+      - run
+      - app/dashboard.py
+      - --server.address=0.0.0.0
+      - --server.port=8501
+      - --server.headless=true
+
+  train:
+    image: pronostia:runtime
+    profiles:
+      - train
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+    environment:
+      - PYTHONUNBUFFERED=1
+    command:
+      - uv
+      - run
+      - pronostia-train
