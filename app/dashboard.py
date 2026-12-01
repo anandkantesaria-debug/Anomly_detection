@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 from pathlib import Path
 
+import httpx
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
@@ -24,6 +26,20 @@ STATUS_COLORS = {
     "HEALTHY": "#22c55e",
     "WARNING": "#f59e0b",
     "CRITICAL": "#ef4444",
+}
+
+NON_FEATURE_COLS = {
+    "split",
+    "bearing",
+    "file_name",
+    "rul_min",
+    "rul_pct",
+    "health_index_raw",
+    "health_index",
+    "pred_rul_pct",
+    "pred_rul_min",
+    "alert_state",
+    "failure_flag",
 }
 
 st.set_page_config(
@@ -99,6 +115,19 @@ if simulate:
     st.session_state["play_idx"] = max_idx
     st.rerun()
 
+st.sidebar.divider()
+st.sidebar.subheader("Live API Scoring")
+api_url = st.sidebar.text_input(
+    "API URL",
+    value=os.environ.get("API_URL", ""),
+    placeholder="http://localhost:8000",
+).strip().rstrip("/")
+use_api = st.sidebar.toggle(
+    "Score current snapshot via API",
+    value=False,
+    disabled=not api_url,
+)
+
 # Slice history up to current_idx
 hist = bdf.iloc[: current_idx + 1]
 cur = bdf.iloc[current_idx]
@@ -117,6 +146,42 @@ c2.metric("Health Index (Degradation)", f"{cur['health_index'] * 100:.1f}%", del
 c3.metric("Predicted RUL", f"{cur['pred_rul_min']:.1f} min", delta=f"{cur['pred_rul_pct']*100:.1f}% life left", delta_color="off")
 c4.metric("Horiz. Vibration RMS", f"{cur['h_rms']:.2f} g", delta=f"Kurtosis {cur['h_kurtosis']:.1f}", delta_color="off")
 c5.metric("Operating Condition", f"{int(cur['rpm'])} RPM", delta=f"{int(cur['load_n'])} N load", delta_color="off")
+
+if use_api and api_url:
+    feature_cols = [c for c in hist.columns if c not in NON_FEATURE_COLS]
+    rows = hist[feature_cols].astype(float).to_dict(orient="records")
+    payload = {
+        "bearing_id": selected_bearing,
+        "condition": int(cur["condition"]),
+        "rows": rows,
+    }
+    try:
+        t0 = time.perf_counter()
+        resp = httpx.post(f"{api_url}/predict/features", json=payload, timeout=60)
+        client_ms = (time.perf_counter() - t0) * 1000.0
+    except Exception as exc:
+        st.warning(f"API request failed: {exc}")
+    else:
+        if resp.status_code != 200:
+            st.warning(f"API returned HTTP {resp.status_code}: {resp.text[:300]}")
+        else:
+            api_data = resp.json()
+            latest = api_data["latest"]
+            st.subheader("Live API Response")
+            a1, a2, a3, a4 = st.columns(4)
+            a1.metric("API Health Index", f"{latest['health_index'] * 100:.1f}%")
+            a2.metric("API Predicted RUL", f"{latest['pred_rul_min']:.1f} min")
+            a3.metric("API Alert State", str(latest["alert_state"]))
+            a4.metric(
+                "Round-trip Latency",
+                f"{client_ms:.1f} ms",
+                delta=f"Server: {api_data['latency_ms']:.1f} ms",
+                delta_color="off",
+            )
+            hi_diff = abs(float(latest["health_index"]) - float(cur["health_index"]))
+            states_match = str(latest["alert_state"]) == status
+            parity_label = "✅ matches cached batch prediction" if (hi_diff < 1e-6 and states_match) else "⚠️ differs"
+            st.caption(f"Parity check: |ΔHI| = {hi_diff:.2e}, alert match = {states_match} — {parity_label}")
 
 # Main Charts: Health Index + RUL Countdown
 fig = make_subplots(

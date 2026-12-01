@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import re
 from pathlib import Path
 
@@ -25,6 +26,18 @@ FREQ_BANDS = [
     ("band_5_9k", 5000.0, 9000.0),
     ("band_9_12k", 9000.0, 12800.0),
 ]
+
+TREND_BASE_COLS = ("h_rms", "v_rms", "h_kurtosis", "v_kurtosis", "h_env_rms", "v_env_rms")
+
+
+def parse_snapshot_text(text: str) -> tuple[np.ndarray, np.ndarray]:
+    """Parse horizontal and vertical accelerometer arrays from PRONOSTIA CSV text."""
+    lines = [line for line in text.splitlines() if line.strip()]
+    if not lines:
+        raise ValueError("empty snapshot CSV")
+    sep = ";" if ";" in lines[0] else ","
+    data = np.loadtxt(io.StringIO("\n".join(lines)), delimiter=sep, usecols=(4, 5), dtype=np.float64, ndmin=2)
+    return data[:, 0], data[:, 1]
 
 
 def load_snapshot_csv(csv_path: Path) -> tuple[np.ndarray, np.ndarray]:
@@ -97,6 +110,39 @@ def extract_axis_features(x: np.ndarray, prefix: str, fs: float = FS_HZ) -> dict
     return feats
 
 
+def snapshot_feature_row(
+    horiz: np.ndarray,
+    vert: np.ndarray,
+    condition: int,
+    snapshot_idx: int,
+) -> dict[str, float | int]:
+    """Extract operating context and dual-axis features for a single vibration snapshot."""
+    cond = OPERATING_CONDITIONS.get(condition, OPERATING_CONDITIONS[1])
+    row: dict[str, float | int] = {
+        "condition": condition,
+        "rpm": cond["rpm"],
+        "load_n": cond["load_n"],
+        "snapshot_idx": snapshot_idx,
+        "elapsed_min": (snapshot_idx * SNAPSHOT_INTERVAL_SEC) / 60.0,
+    }
+    row.update(extract_axis_features(horiz, "h"))
+    row.update(extract_axis_features(vert, "v"))
+    return row
+
+
+def add_trend_features(df: pd.DataFrame) -> pd.DataFrame:
+    """Add EWMA trend, rolling slope, and baseline-normalized ratios across a bearing trajectory."""
+    for col in TREND_BASE_COLS:
+        ewma = df[col].ewm(span=10, adjust=False).mean()
+        df[f"{col}_ewma"] = ewma
+        df[f"{col}_slope"] = ewma.diff(periods=5).fillna(0.0)
+        # Baseline-normalized ratio relative to first 10% healthy run-in
+        baseline_n = max(5, int(0.10 * len(df)))
+        baseline_val = float(df[col].iloc[:baseline_n].median()) + 1e-9
+        df[f"{col}_rel"] = df[col] / baseline_val
+    return df
+
+
 def parse_bearing_condition(bearing_name: str) -> int:
     """Extract operating condition (1, 2, or 3) from bearing folder name like 'Bearing1_3'."""
     match = re.search(r"Bearing(\d+)_", bearing_name, re.IGNORECASE)
@@ -136,18 +182,7 @@ def extract_bearing_features(bearing_dir: Path, split_name: str) -> pd.DataFrame
         rows.append(row)
 
     df = pd.DataFrame(rows)
-
-    # Add EWMA trend and rolling slope features to suppress transient spikes
-    for col in ("h_rms", "v_rms", "h_kurtosis", "v_kurtosis", "h_env_rms", "v_env_rms"):
-        ewma = df[col].ewm(span=10, adjust=False).mean()
-        df[f"{col}_ewma"] = ewma
-        df[f"{col}_slope"] = ewma.diff(periods=5).fillna(0.0)
-        # Baseline-normalized ratio relative to first 10% healthy run-in
-        baseline_n = max(5, int(0.10 * len(df)))
-        baseline_val = float(df[col].iloc[:baseline_n].median()) + 1e-9
-        df[f"{col}_rel"] = df[col] / baseline_val
-
-    return df
+    return add_trend_features(df)
 
 
 def discover_bearing_dirs(raw_dir: Path) -> list[tuple[str, Path]]:

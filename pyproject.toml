@@ -13,11 +13,16 @@ dependencies = [
     "pyarrow>=16.0.0",
     "streamlit>=1.38.0",
     "plotly>=5.22.0",
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "python-multipart>=0.0.9",
+    "httpx>=0.27",
 ]
 
 [project.scripts]
 pronostia-download = "pronostia.download:main"
 pronostia-train = "pronostia.train:main"
+pronostia-api = "pronostia.api:run"
 
 [build-system]
 requires = ["hatchling"]

@@ -140,16 +140,13 @@ main()
    - **Used where**: Called by `extract_bearing_features()` to look up `rpm` and `load_n` in `OPERATING_CONDITIONS`.
 
 4. **`extract_bearing_features(bearing_dir: Path, split_name: str) -> pd.DataFrame`**
-   - **What it does**: Processes a single bearing's run-to-failure folder:
-     1. Lists and sorts all `acc_*.csv` files.
-     2. Determines operating condition (`rpm`, `load_n`).
-     3. For each snapshot, loads `(horiz, vert)` via `load_snapshot_csv()`, computes metadata/targets (`elapsed_min`, `rul_min`, `rul_pct`), and calls `extract_axis_features()` for both axes.
-     4. Adds temporal trend features for 6 key signals (`h_rms`, `v_rms`, `h_kurtosis`, `v_kurtosis`, `h_env_rms`, `v_env_rms`):
-        - `*_ewma`: Exponentially weighted moving average (`span=10`) to smooth spikes.
-        - `*_slope`: 5-step difference of the EWMA.
-        - `*_rel`: Ratio relative to the median of the bearing's first 10% healthy run-in snapshots.
-   - **Calls**: `parse_bearing_condition()`, `load_snapshot_csv()`, `extract_axis_features()`.
+   - **What it does**: Processes a single bearing's run-to-failure folder, extracts per-axis features, and calls `add_trend_features()` to add `_ewma`, `_slope`, and `_rel` baseline-normalized ratios.
+   - **Calls**: `parse_bearing_condition()`, `load_snapshot_csv()`, `extract_axis_features()`, `add_trend_features()`.
    - **Used where**: Called by `build_feature_dataset()` in `src/pronostia/features.py` for each discovered bearing folder.
+
+5. **`add_trend_features(df: pd.DataFrame) -> pd.DataFrame`**, **`snapshot_feature_row(...)`**, **`parse_snapshot_text(text: str)`**
+   - **What they do**: Reusable signal-processing helpers shared with `src/pronostia/api.py`. `parse_snapshot_text()` parses `,` or `;` CSV text in memory; `snapshot_feature_row()` builds one raw feature row with operating context; `add_trend_features()` appends `_ewma`, `_slope`, and `_rel` across `TREND_BASE_COLS`.
+   - **Used where**: `add_trend_features()` is called by both `extract_bearing_features()` and `api.py:_score_snapshot()`; `snapshot_feature_row()` and `parse_snapshot_text()` are called by `src/pronostia/api.py`.
 
 5. **`discover_bearing_dirs(raw_dir: Path) -> list[tuple[str, Path]]`**
    - **What it does**: Scans `Learning_set`, `Full_Test_Set`, and `Test_set` subdirectories under `raw_dir` and returns `(split_name, bearing_path)` pairs for every subdirectory containing `acc_*.csv` files.
@@ -257,6 +254,16 @@ evaluate_predictions()   [standalone function consuming output of predict()]
    - **Used where**:
      - Registered as the `pronostia-train` console script in `pyproject.toml`.
      - Invoked directly when running `python -m pronostia.train` (`if __name__ == "__main__":`).
+
+---
+
+### `src/pronostia/api.py`
+- **Role**: FastAPI inference microservice decoupling `BearingPHMPipeline` scoring from the Streamlit UI (`pronostia-api` console script).
+- **Endpoints & Helpers**:
+  - `GET /` & `GET /health`: Service discovery and lazy-loaded model readiness metadata (`PRONOSTIA_MODEL_PATH`, `alert_thresholds`).
+  - `POST /predict/features`: Stateless, batch-identical trajectory scoring over pre-extracted feature rows (`BearingPHMPipeline.predict_bearing()`).
+  - `POST /predict/snapshot` & `POST /predict/snapshot/csv`: Stateful in-memory session scoring (`_sessions`) calling `parse_snapshot_text()`, `snapshot_feature_row()`, and `add_trend_features()` from `src/pronostia/features.py`.
+  - `GET /sessions` & `DELETE /sessions/{bearing_id}`: Inspect or reset in-memory streaming sessions.
 
 ---
 

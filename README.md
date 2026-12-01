@@ -23,7 +23,10 @@ uv run pronostia-download --learning-only
 # 3. Extract vibration features, train models, and evaluate
 uv run pronostia-train
 
-# 4. Launch the interactive monitoring dashboard
+# 4. Run the inference API (Swagger at http://localhost:8000/docs)
+uv run pronostia-api
+
+# 5. Launch the interactive monitoring dashboard
 uv run streamlit run app/dashboard.py
 ```
 
@@ -32,4 +35,5 @@ uv run streamlit run app/dashboard.py
 - `src/pronostia/features.py` — 25.6 kHz time-domain, Welch PSD frequency-band, and Hilbert envelope feature extraction (handles both `,` and `;` CSV delimiters).
 - `src/pronostia/model.py` — Health Indicator, RUL regressor, alert state machine, and evaluation metrics.
 - `src/pronostia/train.py` — End-to-end feature extraction, bearing-level split training, and evaluation CLI.
+- `src/pronostia/api.py` — FastAPI inference service (`/health`, `/predict/features`, `/predict/snapshot`, `/predict/snapshot/csv`, `/sessions`).
 - `app/dashboard.py` — Interactive Streamlit + Plotly industrial monitoring dashboard.
