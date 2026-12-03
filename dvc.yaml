@@ -1,0 +1,26 @@
+stages:
+  extract_features:
+    cmd: uv run pronostia-features --raw-dir data/raw --output data/processed/features.parquet
+    deps:
+      - src/pronostia/features.py
+      - data/raw/Learning_set
+      - data/raw/Full_Test_Set
+      - data/raw/Test_set
+    outs:
+      - data/processed/features.parquet
+
+  train:
+    cmd: uv run pronostia-train --raw-dir data/raw --processed-dir data/processed --models-dir models --params params.yaml --reuse-features
+    deps:
+      - data/processed/features.parquet
+      - src/pronostia/model.py
+      - src/pronostia/train.py
+    params:
+      - alert
+      - model
+    outs:
+      - data/processed/predictions.parquet
+      - models/bearing_phm_pipeline.joblib
+    metrics:
+      - models/metrics.json:
+          cache: false

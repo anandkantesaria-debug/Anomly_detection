@@ -1,0 +1,76 @@
+schema: '2.0'
+stages:
+  extract_features:
+    cmd: uv run pronostia-features --raw-dir data/raw --output 
+      data/processed/features.parquet
+    deps:
+    - path: data/raw/Full_Test_Set
+      hash: md5
+      md5: 98ef9fd49f93af742d23e66c30dc1930.dir
+      size: 1473376471
+      nfiles: 19523
+    - path: data/raw/Learning_set
+      hash: md5
+      md5: 27779c22c9587b2d599ba67cabbbd640.dir
+      size: 611644933
+      nfiles: 7534
+    - path: data/raw/Test_set
+      hash: md5
+      md5: 9e316549db7993b902e8760a8357276f.dir
+      size: 1188146408
+      nfiles: 15685
+    - path: src/pronostia/features.py
+      hash: md5
+      md5: b5deed3620bd58434da1b511a270b970
+      size: 9192
+    outs:
+    - path: data/processed/features.parquet
+      hash: md5
+      md5: ca0613c81b722af39aafed91cdd1615c
+      size: 14957151
+  train:
+    cmd: uv run pronostia-train --raw-dir data/raw --processed-dir 
+      data/processed --models-dir models --params params.yaml --reuse-features
+    deps:
+    - path: data/processed/features.parquet
+      hash: md5
+      md5: ca0613c81b722af39aafed91cdd1615c
+      size: 14957151
+    - path: src/pronostia/model.py
+      hash: md5
+      md5: f44889e7744742035d47bc738d5ca5c9
+      size: 9831
+    - path: src/pronostia/train.py
+      hash: md5
+      md5: 6c579d36899895e3c76cdd0ad97146fe
+      size: 4147
+    params:
+      params.yaml:
+        alert:
+          warning_hi: 0.35
+          critical_hi: 0.7
+          warning_rul_pct: 0.3
+          critical_rul_pct: 0.12
+          persistence: 3
+        model:
+          pca_components: 3
+          iso_n_estimators: 150
+          iso_contamination: 0.05
+          hgb_max_depth: 5
+          hgb_learning_rate: 0.05
+          hgb_max_iter: 250
+          hgb_min_samples_leaf: 15
+          random_state: 42
+    outs:
+    - path: data/processed/predictions.parquet
+      hash: md5
+      md5: 4d05a8fc2cba2bd64f7370291a4d3879
+      size: 16462848
+    - path: models/bearing_phm_pipeline.joblib
+      hash: md5
+      md5: aa8f1aea805900cb19b717c58d72fe35
+      size: 2198822
+    - path: models/metrics.json
+      hash: md5
+      md5: 5eef732ffd377f2fe88ade61b8ff1fe4
+      size: 4681
