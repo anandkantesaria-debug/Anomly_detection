@@ -1,0 +1,8 @@
+[core]
+    analytics = false
+    remote = s3remote
+['remote "s3remote"']
+    url = s3://pronostia-phm-dvc-store/artifacts
+    region = us-east-1
+['remote "localstore"']
+    url = ../../pronostia-dvc-storage
