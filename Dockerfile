@@ -13,6 +13,7 @@ COPY src ./src
 
 FROM base AS runtime
 RUN uv sync --frozen --no-dev
+COPY params.yaml ./
 COPY app ./app
 RUN mkdir -p /app/data /app/models
 EXPOSE 8501 8000
@@ -20,5 +21,6 @@ CMD ["uv", "run", "streamlit", "run", "app/dashboard.py", "--server.address=0.0.
 
 FROM runtime AS dev
 RUN uv sync --frozen
+COPY dvc.yaml dvc.lock ./
 COPY tests ./tests
 
