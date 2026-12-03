@@ -28,6 +28,12 @@ jobs:
       - name: Run pytest suite
         run: uv run pytest -v
 
+      - name: Validate DVC pipeline DAG
+        run: uv run dvc dag
+
+      - name: Verify tracked DVC metrics
+        run: uv run dvc metrics show
+
   docker-build:
     runs-on: ubuntu-latest
     needs: lint-and-test

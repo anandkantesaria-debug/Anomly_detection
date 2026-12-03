@@ -234,18 +234,20 @@ evaluate_predictions()   [standalone function consuming output of predict()]
 ---
 
 ### `src/pronostia/train.py`
-- **Role**: End-to-end CLI script that orchestrates feature extraction, bearing-level train/test splitting, model training, inference, evaluation, and artifact persistence.
+- **Role**: End-to-end CLI script that orchestrates feature extraction (or loads pre-extracted Parquet via `--reuse-features`), `params.yaml` loading (`load_params()`), bearing-level train/test splitting, model training (`AlertConfig` + `ModelConfig`), inference, evaluation, and artifact persistence.
 
 #### Functions in `src/pronostia/train.py`
 
-1. **`main() -> None`**
+1. **`load_params(params_path: Path | None) -> tuple[AlertConfig, ModelConfig]`**
+   - **What it does**: Parses `alert` and `model` sections from `params.yaml` via `yaml.safe_load`, falling back to default `AlertConfig()` / `ModelConfig()` when missing.
+
+2. **`main() -> None`**
    - **What it does**:
-     1. Parses CLI arguments: `--raw-dir` (`data/raw`), `--processed-dir` (`data/processed`), `--models-dir` (`models`).
-     2. Calls `build_feature_dataset(args.raw_dir)` and saves `data/processed/features.parquet`.
-     3. Splits data strictly at the bearing level (preventing snapshot leakage): `Learning_set` for training, all other splits for testing. If only `Learning_set` exists, falls back to holding out `Bearing*_2` as the test set.
-     4. Instantiates `BearingPHMPipeline()`, calls `.fit(train_df)`, and scores all bearings with `.predict(features_df)`.
-     5. Saves scored predictions to `data/processed/predictions.parquet`.
-     6. Filters test bearings, calls `evaluate_predictions(test_preds)`, and saves the trained pipeline (`models/bearing_phm_pipeline.joblib`) and evaluation report (`models/metrics.json`).
+     1. Parses CLI arguments: `--raw-dir` (`data/raw`), `--processed-dir` (`data/processed`), `--models-dir` (`models`), `--params` (`params.yaml`), and `--reuse-features`.
+     2. Either loads `data/processed/features.parquet` (`--reuse-features`) or calls `build_feature_dataset(args.raw_dir)` (also exposed via standalone `pronostia-features` CLI in `features.py:main()`).
+     3. Splits data strictly at the bearing level (preventing snapshot leakage): `Learning_set` for training, all other splits for testing (with `Bearing*_2` holdout fallback if only `Learning_set` exists).
+     4. Instantiates `BearingPHMPipeline(alert_config=alert_cfg, model_config=model_cfg)` via `load_params()`, calls `.fit(train_df)`, and scores all bearings with `.predict(features_df)`.
+     5. Saves scored predictions to `data/processed/predictions.parquet`, evaluates test bearings via `evaluate_predictions()`, and writes `models/bearing_phm_pipeline.joblib` + `models/metrics.json`.
    - **Calls**:
      - `pronostia.features.build_feature_dataset()`
      - `pronostia.model.BearingPHMPipeline` (`.fit()`, `.predict()`)
@@ -282,7 +284,10 @@ evaluate_predictions()   [standalone function consuming output of predict()]
    - **What it does**: Cached loader that reads `data/processed/predictions.parquet` into a pandas DataFrame (returning an empty DataFrame if the file does not yet exist).
    - **Used where**: Called at top level of `app/dashboard.py` on page load/rerun.
 
-2. **Top-Level Streamlit UI Flow** (executed sequentially on each Streamlit rerun):
+2. **`bootstrap_synthetic_demo() -> None`**
+   - **What it does**: Auto-bootstraps synthetic PRONOSTIA data (`generate_synthetic_pronostia`), extracts features, trains `BearingPHMPipeline` (using `params.yaml`), and persists demo artifacts when `predictions.parquet` is absent and `PRONOSTIA_AUTO_BOOTSTRAP=1` (ideal for ephemeral Render mobile demos).
+
+3. **Top-Level Streamlit UI Flow** (executed sequentially on each Streamlit rerun):
    - **Sidebar Controls**: Lets the user pick `Dataset Split`, `Bearing Asset`, scrub `Current Snapshot` via a slider, or click **▶ Simulate Live Stream from Start** to animate snapshots in a loop.
    - **Top KPI Row**: Displays the latched `ALERT STATUS` badge, `Health Index (Degradation)` with 5-snapshot delta, `Predicted RUL` (minutes & %), `Horiz. Vibration RMS` + kurtosis, and `Operating Condition` (RPM & load).
    - **Trajectory Subplots (Plotly)**:
@@ -299,7 +304,9 @@ evaluate_predictions()   [standalone function consuming output of predict()]
 - **`tests/test_features.py`**: Verifies condition parsing, `,`/`;` delimiter parsing (`load_snapshot_csv`, `parse_snapshot_text`), 18 per-axis feature invariants, `snapshot_feature_row` + `add_trend_features`, and `FileNotFoundError` error handling.
 - **`tests/test_model.py`**: Verifies `BearingPHMPipeline` bounds, `AlertConfig` persistence hysteresis blocking transient spikes, monotonic `HEALTHY` → `WARNING` → `CRITICAL` latching, `evaluate_predictions`, and `pronostia.train` holdout fallback.
 - **`tests/test_api.py`**: Verifies `/`, `/health` (`ok` vs `model_missing` + `503`), `/predict/features` exact batch parity, `/predict/snapshot` stateful sessions + `;` CSV upload + `409` mismatch, and `422` validation errors.
-- **`.github/workflows/ci.yml`**: Runs `ruff check`, `pytest -v`, and `docker build` verification (`runtime` and `dev` stages) on pushes/PRs to `main`.
+- **`tests/test_dvc.py`**: Verifies `params.yaml` and `dvc.yaml` schemas (`AlertConfig`, `ModelConfig`, `dvc.lock`), custom hyperparameter loading via `load_params()`, and `pronostia-features` + `pronostia-train --reuse-features`.
+- **`dvc.yaml`, `dvc.lock`, `params.yaml`, `.dvc/config`**: Defines the 2-stage DVC pipeline (`extract_features` → `train`) with AWS S3 remote (`s3remote`) + local offline remote (`localstore`), keeping `models/bearing_phm_pipeline.joblib` and Parquet artifacts out of Git while tracking `models/metrics.json`.
+- **`.github/workflows/ci.yml`**: Runs `ruff check`, `pytest -v`, `dvc dag`, `dvc metrics show`, and `docker build` verification (`runtime` and `dev` stages) on pushes/PRs to `main`.
 
 ---
 

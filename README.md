@@ -32,14 +32,20 @@ uv run streamlit run app/dashboard.py
 # 6. Run linter and automated test suite
 uv run ruff check src app tests
 uv run pytest -v
+
+# 7. Reproduce DVC pipeline and inspect tracked metrics
+uv run dvc dag
+uv run dvc repro
+uv run dvc metrics show
 ```
 
 ## Project Layout
 - `src/pronostia/download.py` — Downloads the real IEEE PHM 2012 PRONOSTIA dataset or generates a physics-based synthetic PRONOSTIA dataset.
-- `src/pronostia/features.py` — 25.6 kHz time-domain, Welch PSD frequency-band, and Hilbert envelope feature extraction (handles both `,` and `;` CSV delimiters).
+- `src/pronostia/features.py` — 25.6 kHz time-domain, Welch PSD frequency-band, and Hilbert envelope feature extraction (`pronostia-features` CLI; handles `,` and `;` delimiters).
 - `src/pronostia/model.py` — Health Indicator, RUL regressor, alert state machine, and evaluation metrics.
-- `src/pronostia/train.py` — End-to-end feature extraction, bearing-level split training, and evaluation CLI.
+- `src/pronostia/train.py` — End-to-end feature extraction, bearing-level split training, `params.yaml` loading, and evaluation CLI.
 - `src/pronostia/api.py` — FastAPI inference service (`/health`, `/predict/features`, `/predict/snapshot`, `/predict/snapshot/csv`, `/sessions`).
-- `app/dashboard.py` — Interactive Streamlit + Plotly industrial monitoring dashboard.
-- `tests/` — Synthetic-fixture `pytest` suite covering signal processing (`test_features.py`), PHM model & hysteresis (`test_model.py`), and FastAPI endpoints (`test_api.py`).
-- `.github/workflows/ci.yml` — GitHub Actions CI running `ruff`, `pytest`, and Docker image build verification.
+- `app/dashboard.py` — Interactive Streamlit + Plotly industrial monitoring dashboard (with Render synthetic auto-bootstrap).
+- `params.yaml` & `dvc.yaml` — Hyperparameter config and 2-stage reproducible DVC pipeline (`extract_features` -> `train`).
+- `tests/` — Synthetic-fixture `pytest` suite covering signal processing (`test_features.py`), PHM model & hysteresis (`test_model.py`), FastAPI endpoints (`test_api.py`), and DVC/params (`test_dvc.py`).
+- `.github/workflows/ci.yml` — GitHub Actions CI running `ruff`, `pytest`, DVC DAG/metrics checks, and Docker image build verification.
