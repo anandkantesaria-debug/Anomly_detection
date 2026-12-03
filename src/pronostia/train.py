@@ -7,9 +7,22 @@ import json
 from pathlib import Path
 
 import joblib
+import pandas as pd
+import yaml
 
 from pronostia.features import build_feature_dataset
-from pronostia.model import BearingPHMPipeline, evaluate_predictions
+from pronostia.model import AlertConfig, BearingPHMPipeline, ModelConfig, evaluate_predictions
+
+
+def load_params(params_path: Path | None) -> tuple[AlertConfig, ModelConfig]:
+    """Load alert and model hyperparameters from YAML, falling back to defaults if absent."""
+    if params_path is None or not params_path.exists():
+        return AlertConfig(), ModelConfig()
+
+    raw = yaml.safe_load(params_path.read_text(encoding="utf-8")) or {}
+    alert_cfg = AlertConfig(**raw.get("alert", {}))
+    model_cfg = ModelConfig(**raw.get("model", {}))
+    return alert_cfg, model_cfg
 
 
 def main() -> None:
@@ -19,15 +32,35 @@ def main() -> None:
         "--processed-dir", type=Path, default=Path("data/processed"), help="Directory for extracted features."
     )
     parser.add_argument("--models-dir", type=Path, default=Path("models"), help="Directory for model artifacts.")
+    parser.add_argument("--params", type=Path, default=Path("params.yaml"), help="Path to YAML hyperparameters file.")
+    parser.add_argument(
+        "--reuse-features",
+        action="store_true",
+        help="Load existing processed features.parquet instead of re-extracting raw CSVs.",
+    )
     args = parser.parse_args()
 
     args.processed_dir.mkdir(parents=True, exist_ok=True)
     args.models_dir.mkdir(parents=True, exist_ok=True)
 
-    features_df = build_feature_dataset(args.raw_dir)
     features_path = args.processed_dir / "features.parquet"
-    features_df.to_parquet(features_path, index=False)
-    print(f"[OK] Saved {len(features_df):,} snapshots across {features_df['bearing'].nunique()} bearings -> {features_path}")
+    if args.reuse_features:
+        if not features_path.exists():
+            raise FileNotFoundError(
+                f"Pre-extracted features not found at {features_path}. Run `uv run pronostia-features` first."
+            )
+        features_df = pd.read_parquet(features_path)
+        print(
+            f"[OK] Loaded {len(features_df):,} pre-extracted snapshots across "
+            f"{features_df['bearing'].nunique()} bearings <- {features_path}"
+        )
+    else:
+        features_df = build_feature_dataset(args.raw_dir)
+        features_df.to_parquet(features_path, index=False)
+        print(
+            f"[OK] Saved {len(features_df):,} snapshots across "
+            f"{features_df['bearing'].nunique()} bearings -> {features_path}"
+        )
 
     # Strict bearing-level train/test split (no snapshot leakage)
     train_df = features_df[features_df["split"] == "Learning_set"].copy()
@@ -44,7 +77,8 @@ def main() -> None:
         f"Test bearings: {sorted(test_df['bearing'].unique())}"
     )
 
-    pipeline = BearingPHMPipeline()
+    alert_cfg, model_cfg = load_params(args.params)
+    pipeline = BearingPHMPipeline(alert_config=alert_cfg, model_config=model_cfg)
     pipeline.fit(train_df)
 
     scored_all = pipeline.predict(features_df)

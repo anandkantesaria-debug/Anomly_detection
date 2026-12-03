@@ -22,6 +22,7 @@ dependencies = [
 
 [project.scripts]
 pronostia-download = "pronostia.download:main"
+pronostia-features = "pronostia.features:main"
 pronostia-train = "pronostia.train:main"
 pronostia-api = "pronostia.api:run"
 

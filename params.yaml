@@ -1,0 +1,16 @@
+alert:
+  warning_hi: 0.35
+  critical_hi: 0.70
+  warning_rul_pct: 0.30
+  critical_rul_pct: 0.12
+  persistence: 3
+
+model:
+  pca_components: 3
+  iso_n_estimators: 150
+  iso_contamination: 0.05
+  hgb_max_depth: 5
+  hgb_learning_rate: 0.05
+  hgb_max_iter: 250
+  hgb_min_samples_leaf: 15
+  random_state: 42

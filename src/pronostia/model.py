@@ -48,6 +48,20 @@ class AlertConfig:
     persistence: int = 3
 
 
+@dataclass
+class ModelConfig:
+    """Hyperparameters for the PCA + IsolationForest Health Indicator and RUL regressor."""
+
+    pca_components: int = 3
+    iso_n_estimators: int = 150
+    iso_contamination: float = 0.05
+    hgb_max_depth: int = 5
+    hgb_learning_rate: float = 0.05
+    hgb_max_iter: int = 250
+    hgb_min_samples_leaf: int = 15
+    random_state: int = 42
+
+
 class BearingPHMPipeline:
     """Dual-output Prognostics & Health Management model for PRONOSTIA bearings.
 
@@ -57,14 +71,24 @@ class BearingPHMPipeline:
       3. `alert_state`: 'HEALTHY', 'WARNING', or 'CRITICAL' with persistence hysteresis.
     """
 
-    def __init__(self, alert_config: AlertConfig | None = None) -> None:
+    def __init__(
+        self,
+        alert_config: AlertConfig | None = None,
+        model_config: ModelConfig | None = None,
+    ) -> None:
         self.alert_config = alert_config or AlertConfig()
+        self.model_config = model_config or ModelConfig()
         self.feature_cols: list[str] = []
         self.hi_cols: list[str] = []
 
+        mc = self.model_config
         self.hi_scaler = RobustScaler()
-        self.hi_pca = PCA(n_components=3, random_state=42)
-        self.iso_forest = IsolationForest(n_estimators=150, contamination=0.05, random_state=42)
+        self.hi_pca = PCA(n_components=mc.pca_components, random_state=mc.random_state)
+        self.iso_forest = IsolationForest(
+            n_estimators=mc.iso_n_estimators,
+            contamination=mc.iso_contamination,
+            random_state=mc.random_state,
+        )
         self.hi_p05: float = 0.0
         self.hi_p95: float = 1.0
 
@@ -74,11 +98,11 @@ class BearingPHMPipeline:
                 (
                     "regressor",
                     HistGradientBoostingRegressor(
-                        max_depth=5,
-                        learning_rate=0.05,
-                        max_iter=250,
-                        min_samples_leaf=15,
-                        random_state=42,
+                        max_depth=mc.hgb_max_depth,
+                        learning_rate=mc.hgb_learning_rate,
+                        max_iter=mc.hgb_max_iter,
+                        min_samples_leaf=mc.hgb_min_samples_leaf,
+                        random_state=mc.random_state,
                     ),
                 ),
             ]

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import io
 import re
 from pathlib import Path
@@ -213,3 +214,29 @@ def build_feature_dataset(raw_dir: Path) -> pd.DataFrame:
         frames.append(extract_bearing_features(bdir, split_name))
 
     return pd.concat(frames, ignore_index=True)
+
+
+def main() -> None:
+    """CLI entry point to extract PRONOSTIA vibration features to Parquet."""
+    parser = argparse.ArgumentParser(description="Extract PRONOSTIA vibration features to Parquet.")
+    parser.add_argument("--raw-dir", type=Path, default=Path("data/raw"), help="Raw PRONOSTIA dataset root.")
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=Path("data/processed/features.parquet"),
+        help="Output Parquet path for extracted features.",
+    )
+    args = parser.parse_args()
+
+    features_df = build_feature_dataset(args.raw_dir)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    features_df.to_parquet(args.output, index=False)
+    print(
+        f"[OK] Saved {len(features_df):,} snapshots across "
+        f"{features_df['bearing'].nunique()} bearings -> {args.output}"
+    )
+
+
+if __name__ == "__main__":
+    main()
+
