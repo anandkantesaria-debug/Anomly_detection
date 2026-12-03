@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 import httpx
+import joblib
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
@@ -15,7 +16,10 @@ from plotly.subplots import make_subplots
 from scipy import signal
 import streamlit as st
 
-from pronostia.features import FS_HZ, load_snapshot_csv
+from pronostia.download import generate_synthetic_pronostia
+from pronostia.features import FS_HZ, build_feature_dataset, load_snapshot_csv
+from pronostia.model import BearingPHMPipeline, evaluate_predictions
+from pronostia.train import load_params
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 PREDICTIONS_PATH = PROJECT_ROOT / "data" / "processed" / "predictions.parquet"
@@ -59,7 +63,46 @@ def load_predictions() -> pd.DataFrame:
     return pd.read_parquet(PREDICTIONS_PATH)
 
 
+def bootstrap_synthetic_demo() -> None:
+    """Generate synthetic PRONOSTIA data and train demo artifacts if none exist on disk."""
+    processed_dir = PREDICTIONS_PATH.parent
+    models_dir = METRICS_PATH.parent
+    processed_dir.mkdir(parents=True, exist_ok=True)
+    models_dir.mkdir(parents=True, exist_ok=True)
+
+    if not (RAW_DIR / "Learning_set").exists():
+        generate_synthetic_pronostia(RAW_DIR, samples_per_snapshot=1024)
+
+    features_df = build_feature_dataset(RAW_DIR)
+    features_df.to_parquet(processed_dir / "features.parquet", index=False)
+
+    train_df = features_df[features_df["split"] == "Learning_set"].copy()
+    test_df = features_df[features_df["split"] != "Learning_set"].copy()
+    if test_df.empty:
+        is_test = train_df["bearing"].str.endswith("_2")
+        test_df = train_df[is_test].copy()
+        train_df = train_df[~is_test].copy()
+
+    alert_cfg, model_cfg = load_params(PROJECT_ROOT / "params.yaml")
+    pipeline = BearingPHMPipeline(alert_config=alert_cfg, model_config=model_cfg)
+    pipeline.fit(train_df)
+
+    scored_all = pipeline.predict(features_df)
+    scored_all.to_parquet(PREDICTIONS_PATH, index=False)
+
+    test_preds = scored_all[scored_all["bearing"].isin(test_df["bearing"].unique())]
+    metrics = evaluate_predictions(test_preds)
+    joblib.dump(pipeline, models_dir / "bearing_phm_pipeline.joblib")
+    METRICS_PATH.write_text(json.dumps(metrics, indent=2), encoding="utf-8")
+
+
 df_all = load_predictions()
+if df_all.empty and os.environ.get("PRONOSTIA_AUTO_BOOTSTRAP", "1") == "1":
+    with st.spinner("Generating synthetic PRONOSTIA demo dataset & training model (first boot)..."):
+        bootstrap_synthetic_demo()
+    load_predictions.clear()
+    df_all = load_predictions()
+
 if df_all.empty:
     st.error(
         "No predictions found yet. Run the pipeline first:\n\n"
